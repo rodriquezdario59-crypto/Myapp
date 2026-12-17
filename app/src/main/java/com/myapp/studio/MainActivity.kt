@@ -1,28 +1,53 @@
 package com.myapp.studio
 
+import android.animation.ValueAnimator
 import android.content.ContentValues
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.*
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.os.Bundle
-import android.os.Environment
+import android.media.*
+import android.net.Uri
+import android.os.*
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.*
+import java.io.File
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
 
     private var currentBitmap: Bitmap? = null
+    private var animBitmap: Bitmap? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var previewAnimator: ValueAnimator? = null
+    private lateinit var animImageView: ImageView
+    private lateinit var animStatusText: TextView
+
+    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        uri?.let {
+            try {
+                contentResolver.openInputStream(it)?.use { stream ->
+                    val bmp = BitmapFactory.decodeStream(stream)
+                    if (bmp != null) {
+                        animBitmap = bmp
+                        animImageView.setImageBitmap(bmp)
+                        animStatusText.text = "Foto cargada. Elige un movimiento y presiona Previsualizar o Guardar Video."
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "No se pudo cargar la foto", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,7 +59,7 @@ class MainActivity : AppCompatActivity() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 64, 48, 64)
+            setPadding(44, 56, 44, 64)
         }
 
         val title = TextView(this).apply {
@@ -45,31 +70,103 @@ class MainActivity : AppCompatActivity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "AI CREATIVE STUDIO"
+            text = "AI IMAGE & MOTION STUDIO"
             textSize = 12f
             letterSpacing = 0.2f
             setTextColor(Color.parseColor("#A5B4FC"))
-            setPadding(0, 4, 0, 40)
+            setPadding(0, 4, 0, 32)
+        }
+
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
+        }
+
+        val tabImgBtn = Button(this).apply {
+            text = "🖼️ CREAR IMAGEN"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 10, 0)
+            }
+        }
+
+        val tabAnimBtn = Button(this).apply {
+            text = "🎬 ANIMAR FOTO"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(10, 0, 0, 0)
+            }
+        }
+
+        tabRow.addView(tabImgBtn)
+        tabRow.addView(tabAnimBtn)
+
+        val space = { h: Int -> View(this).apply { layoutParams = LinearLayout.LayoutParams(1, h) } }
+        val makeCardBg = {
+            GradientDrawable().apply {
+                setColor(Color.parseColor("#151B2B"))
+                cornerRadius = 26f
+                setStroke(2, Color.parseColor("#2E3A59"))
+            }
+        }
+        val imageSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
 
         val promptInput = EditText(this).apply {
-            hint = "Describe la imagen que quieres crear..."
+            hint = "Describe la escena que quieres crear..."
             setHintTextColor(Color.parseColor("#64748B"))
             setTextColor(Color.WHITE)
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
-            setPadding(36, 32, 36, 32)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#151B2B"))
-                cornerRadius = 28f
-                setStroke(2, Color.parseColor("#2E3A59"))
-            }
+            setPadding(34, 30, 34, 30)
+            background = makeCardBg()
         }
 
+        val modelLabel = TextView(this).apply {
+            text = "Motor IA:"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+        }
         val modelSpinner = Spinner(this).apply {
             val models = listOf("flux (Alta Calidad)", "turbo (Ultra Rápido)", "flux-realism (Fotorrealista)")
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, models)
-            setPadding(16, 24, 16, 24)
+            background = makeCardBg()
+        }
+
+        val styleLabel = TextView(this).apply {
+            text = "Estilo creativo:"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+        }
+        val styleSpinner = Spinner(this).apply {
+            val styles = listOf(
+                "Natural (Según tu texto)",
+                "Cinematográfico 8K",
+                "Anime vibrante",
+                "3D Pixar / Disney",
+                "Neón Cyberpunk",
+                "Pintura al óleo artística"
+            )
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, styles)
+            background = makeCardBg()
+        }
+
+        val ratioLabel = TextView(this).apply {
+            text = "Formato de imagen:"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+        }
+        val ratioSpinner = Spinner(this).apply {
+            val ratios = listOf(
+                "1:1 Cuadrado (1024x1024)",
+                "9:16 Vertical Historias (768x1344)",
+                "16:9 Horizontal Cine (1344x768)"
+            )
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, ratios)
+            background = makeCardBg()
         }
 
         val generateBtn = Button(this).apply {
@@ -79,21 +176,19 @@ class MainActivity : AppCompatActivity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#9D50BB"))
-            ).apply {
-                cornerRadius = 30f
-            }
+            ).apply { cornerRadius = 28f }
         }
 
         val progressBar = ProgressBar(this).apply {
             visibility = View.GONE
-            setPadding(0, 32, 0, 16)
+            setPadding(0, 24, 0, 12)
         }
 
         val statusText = TextView(this).apply {
             text = ""
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 24)
+            setPadding(0, 8, 0, 18)
         }
 
         val imagePreview = ImageView(this).apply {
@@ -101,98 +196,354 @@ class MainActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#111625"))
-                cornerRadius = 28f
+                cornerRadius = 26f
             }
         }
 
-        val saveBtn = Button(this).apply {
-            text = "💾 GUARDAR EN GALERÍA"
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
             visibility = View.GONE
+        }
+
+        val saveBtn = Button(this).apply {
+            text = "💾 GUARDAR"
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#1E293B"))
-                cornerRadius = 28f
+                cornerRadius = 24f
+                setStroke(2, Color.parseColor("#38BDF8"))
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(0, 0, 10, 0)
+            }
+        }
+
+        val sendToAnimBtn = Button(this).apply {
+            text = "🎬 DAR MOVIMIENTO"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#311042"))
+                cornerRadius = 24f
+                setStroke(2, Color.parseColor("#C084FC"))
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(10, 0, 0, 0)
+            }
+        }
+
+        actionRow.addView(saveBtn)
+        actionRow.addView(sendToAnimBtn)
+
+        imageSection.addView(promptInput)
+        imageSection.addView(space(20))
+        imageSection.addView(modelLabel)
+        imageSection.addView(modelSpinner)
+        imageSection.addView(space(16))
+        imageSection.addView(styleLabel)
+        imageSection.addView(styleSpinner)
+        imageSection.addView(space(16))
+        imageSection.addView(ratioLabel)
+        imageSection.addView(ratioSpinner)
+        imageSection.addView(space(24))
+        imageSection.addView(generateBtn)
+        imageSection.addView(progressBar)
+        imageSection.addView(statusText)
+        imageSection.addView(imagePreview)
+        imageSection.addView(space(20))
+        imageSection.addView(actionRow)
+        val animSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        val pickPhotoBtn = Button(this).apply {
+            text = "📂 ELEGIR FOTO DE MI GALERÍA"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1E293B"))
+                cornerRadius = 26f
                 setStroke(2, Color.parseColor("#38BDF8"))
             }
         }
 
-        val space = { h: Int -> View(this).apply { layoutParams = LinearLayout.LayoutParams(1, h) } }
+        val motionLabel = TextView(this).apply {
+            text = "Tipo de movimiento cinematográfico:"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+        }
+
+        val motionSpinner = Spinner(this).apply {
+            val motions = listOf(
+                "Zoom Cinematográfico (Acercamiento)",
+                "Paneo Horizontal (Cámara deslizante)",
+                "Respiración / Latido Vivo",
+                "Flotación Aérea Suave",
+                "Giro Dinámico 3D"
+            )
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, motions)
+            background = makeCardBg()
+        }
+
+        val animFrameContainer = FrameLayout(this).apply {
+            clipChildren = true
+            clipToPadding = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#111625"))
+                cornerRadius = 26f
+            }
+        }
+
+        animImageView = ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            minimumHeight = 650
+        }
+        animFrameContainer.addView(animImageView)
+
+        animStatusText = TextView(this).apply {
+            text = "Genera una imagen o elige una foto de tu galería para animarla."
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, 16, 0, 16)
+        }
+
+        val previewMotionBtn = Button(this).apply {
+            text = "▶️ PREVISUALIZAR MOVIMIENTO"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply { cornerRadius = 26f }
+        }
+
+        val exportVideoBtn = Button(this).apply {
+            text = "🎥 EXPORTAR VIDEO MP4 A GALERÍA"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#9D50BB"), Color.parseColor("#FF0080"))
+            ).apply { cornerRadius = 26f }
+        }
+
+        val videoProgress = ProgressBar(this).apply {
+            visibility = View.GONE
+            setPadding(0, 16, 0, 8)
+        }
+
+        animSection.addView(pickPhotoBtn)
+        animSection.addView(space(20))
+        animSection.addView(motionLabel)
+        animSection.addView(motionSpinner)
+        animSection.addView(space(20))
+        animSection.addView(animFrameContainer)
+        animSection.addView(animStatusText)
+        animSection.addView(previewMotionBtn)
+        animSection.addView(space(16))
+        animSection.addView(exportVideoBtn)
+        animSection.addView(videoProgress)
 
         container.addView(title)
         container.addView(subtitle)
-        container.addView(promptInput)
-        container.addView(space(24))
-        container.addView(modelSpinner)
-        container.addView(space(24))
-        container.addView(generateBtn)
-        container.addView(progressBar)
-        container.addView(statusText)
-        container.addView(imagePreview)
-        container.addView(space(24))
-        container.addView(saveBtn)
+        container.addView(tabRow)
+        container.addView(space(28))
+        container.addView(imageSection)
+        container.addView(animSection)
         root.addView(container)
         setContentView(root)
 
+        fun selectTab(isImageTab: Boolean) {
+            imageSection.visibility = if (isImageTab) View.VISIBLE else View.GONE
+            animSection.visibility = if (isImageTab) View.GONE else View.VISIBLE
+            tabImgBtn.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (isImageTab) "#0284C7" else "#1E293B"))
+                cornerRadius = 22f
+            }
+            tabAnimBtn.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (!isImageTab) "#7E22CE" else "#1E293B"))
+                cornerRadius = 22f
+            }
+            if (isImageTab) previewAnimator?.cancel()
+        }
+        selectTab(true)
+
+        tabImgBtn.setOnClickListener { selectTab(true) }
+        tabAnimBtn.setOnClickListener {
+            if (animBitmap == null && currentBitmap != null) {
+                animBitmap = currentBitmap
+                animImageView.setImageBitmap(animBitmap)
+            }
+            selectTab(false)
+        }
+
+        sendToAnimBtn.setOnClickListener {
+            currentBitmap?.let {
+                animBitmap = it
+                animImageView.setImageBitmap(it)
+                animStatusText.text = "¡Imagen lista! Elige un movimiento y dale a Previsualizar o Exportar Video."
+                selectTab(false)
+            }
+        }
+
         generateBtn.setOnClickListener {
-            val prompt = promptInput.text.toString().trim()
-            if (prompt.isEmpty()) {
+            val basePrompt = promptInput.text.toString().trim()
+            if (basePrompt.isEmpty()) {
                 Toast.makeText(this, "Escribe una descripción primero", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             val selectedModel = modelSpinner.selectedItem.toString().substringBefore(" ")
+            val styleBoost = when (styleSpinner.selectedItemPosition) {
+                1 -> ", cinematic lighting, 8k resolution, photorealistic, highly detailed"
+                2 -> ", vibrant anime style, studio ghibli and makoto shinkai aesthetic, masterpiece"
+                3 -> ", 3d pixar animation render, octane render, soft volumetric lighting"
+                4 -> ", cyberpunk neon lights, futuristic glowing atmosphere, synthwave"
+                5 -> ", classic oil painting on canvas, visible brushstrokes, fine art"
+                else -> ""
+            }
+            val (w, h) = when (ratioSpinner.selectedItemPosition) {
+                1 -> Pair(768, 1344)
+                2 -> Pair(1344, 768)
+                else -> Pair(1024, 1024)
+            }
+
             generateBtn.isEnabled = false
             progressBar.visibility = View.VISIBLE
-            saveBtn.visibility = View.GONE
-            statusText.text = "Creando obra con IA..."
+            statusText.text = "Creando nueva imagen con IA..."
 
             scope.launch {
-                val bitmap = fetchAiImage(prompt, selectedModel)
+                val bitmap = fetchAiImage(basePrompt + styleBoost, selectedModel, w, h)
                 progressBar.visibility = View.GONE
                 generateBtn.isEnabled = true
 
                 if (bitmap != null) {
                     currentBitmap = bitmap
                     imagePreview.setImageBitmap(bitmap)
-                    saveBtn.visibility = View.VISIBLE
-                    statusText.text = "¡Listo!"
+                    actionRow.visibility = View.VISIBLE
+                    statusText.text = "¡Listo! Puedes cambiar estilo/modelo y volver a generar cuando quieras."
                 } else {
-                    statusText.text = "Error al conectar con el servidor IA. Intenta de nuevo."
+                    statusText.text = "El servidor tardó en responder. Toca Generar de nuevo."
                 }
             }
         }
 
         saveBtn.setOnClickListener {
             currentBitmap?.let { bmp ->
-                if (saveToGallery(bmp)) {
-                    Toast.makeText(this, "Imagen guardada en tu galería", Toast.LENGTH_SHORT).show()
+                if (saveImageToGallery(bmp)) {
+                    Toast.makeText(this, "Imagen guardada en Galería", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this, "No se pudo guardar", Toast.LENGTH_SHORT).show()
                 }
             }
         }
-    }
 
-    private suspend fun fetchAiImage(prompt: String, model: String): Bitmap? = withContext(Dispatchers.IO) {
-        try {
-            val encoded = URLEncoder.encode(prompt, "UTF-8")
-            val seed = (1..999999).random()
-            val host = "image" + "." + "pollinations" + "." + "ai"
-            val query = "/prompt/$encoded?model=$model&width=1024&height=1024&seed=$seed&nologo=true"
-            val urlStr = "https://" + host + query
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 30000
-                readTimeout = 90000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+        pickPhotoBtn.setOnClickListener { pickImageLauncher.launch("image/*") }
+
+        previewMotionBtn.setOnClickListener {
+            val bmp = animBitmap
+            if (bmp == null) {
+                Toast.makeText(this, "Primero genera o elige una foto", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
-            conn.inputStream.use { BitmapFactory.decodeStream(it) }
-        } catch (e: Exception) {
-            null
+            startLivePreview(motionSpinner.selectedItemPosition)
+        }
+
+        exportVideoBtn.setOnClickListener {
+            val bmp = animBitmap
+            if (bmp == null) {
+                Toast.makeText(this, "Primero genera o elige una foto", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            exportVideoBtn.isEnabled = false
+            videoProgress.visibility = View.VISIBLE
+            animStatusText.text = "Renderizando video MP4 animado (4 segundos)..."
+            val motionType = motionSpinner.selectedItemPosition
+
+            scope.launch {
+                val ok = renderAndSaveMp4(bmp, motionType)
+                videoProgress.visibility = View.GONE
+                exportVideoBtn.isEnabled = true
+                if (ok) {
+                    animStatusText.text = "🎉 ¡Video MP4 guardado en tu Galería (carpeta Movies/Myapp)!"
+                    Toast.makeText(this@MainActivity, "Video guardado en Galería", Toast.LENGTH_LONG).show()
+                } else {
+                    animStatusText.text = "No se pudo exportar el video en este dispositivo."
+                }
+            }
+        }
+    }
+    private fun startLivePreview(motionType: Int) {
+        previewAnimator?.cancel()
+        animImageView.scaleX = 1f
+        animImageView.scaleY = 1f
+        animImageView.translationX = 0f
+        animImageView.translationY = 0f
+        animImageView.rotation = 0f
+
+        previewAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 3500L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                when (motionType) {
+                    0 -> {
+                        val s = 1.0f + 0.25f * t
+                        animImageView.scaleX = s
+                        animImageView.scaleY = s
+                    }
+                    1 -> {
+                        animImageView.scaleX = 1.25f
+                        animImageView.scaleY = 1.25f
+                        animImageView.translationX = -60f + 120f * t
+                    }
+                    2 -> {
+                        val s = 1.05f + 0.12f * sin(t * Math.PI).toFloat()
+                        animImageView.scaleX = s
+                        animImageView.scaleY = s
+                    }
+                    3 -> {
+                        animImageView.scaleX = 1.18f
+                        animImageView.scaleY = 1.18f
+                        animImageView.translationY = -30f * sin(t * Math.PI * 2).toFloat()
+                        animImageView.translationX = 20f * cos(t * Math.PI * 2).toFloat()
+                    }
+                    4 -> {
+                        animImageView.scaleX = 1.28f
+                        animImageView.scaleY = 1.28f
+                        animImageView.rotation = -4f + 8f * t
+                    }
+                }
+            }
+            start()
         }
     }
 
-    private fun saveToGallery(bitmap: Bitmap): Boolean {
+    private suspend fun fetchAiImage(prompt: String, model: String, width: Int, height: Int): Bitmap? =
+        withContext(Dispatchers.IO) {
+            try {
+                val encoded = URLEncoder.encode(prompt, "UTF-8")
+                val seed = (1..9999999).random()
+                val host = "image" + "." + "pollinations" + "." + "ai"
+                val query = "/prompt/$encoded?model=$model&width=$width&height=$height&seed=$seed&nologo=true"
+                val urlStr = "https://" + host + query
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 30000
+                    readTimeout = 90000
+                    useCaches = false
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                }
+                conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+    private fun saveImageToGallery(bitmap: Bitmap): Boolean {
         return try {
             val filename = "Myapp_${System.currentTimeMillis()}.jpg"
             val values = ContentValues().apply {
@@ -212,8 +563,133 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private suspend fun renderAndSaveMp4(source: Bitmap, motionType: Int): Boolean = withContext(Dispatchers.IO) {
+        val tempFile = File(cacheDir, "temp_motion_${System.currentTimeMillis()}.mp4")
+        var encoder: MediaCodec? = null
+        var muxer: MediaMuxer? = null
+        var inputSurface: android.view.Surface? = null
+
+        try {
+            val width = 720
+            val height = 720
+            val fps = 24
+            val totalFrames = 96
+
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, 3_500_000)
+                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = encoder.createInputSurface()
+            encoder.start()
+
+            muxer = MediaMuxer(tempFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var trackIndex = -1
+            var muxerStarted = false
+            val bufferInfo = MediaCodec.BufferInfo()
+
+            val scaledBase = Bitmap.createScaledBitmap(source, 960, 960, true)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val matrix = Matrix()
+
+            for (frame in 0 until totalFrames) {
+                val t = frame.toFloat() / (totalFrames - 1)
+                val canvas = inputSurface.lockCanvas(null)
+                canvas.drawColor(Color.BLACK)
+
+                matrix.reset()
+                var scale = 1.0f
+                var dx = 0f
+                var dy = 0f
+                var deg = 0f
+
+                when (motionType) {
+                    0 -> scale = 0.78f + 0.22f * t
+                    1 -> { scale = 0.95f; dx = -70f + 140f * t }
+                    2 -> scale = 0.80f + 0.14f * sin(t * Math.PI * 2).toFloat()
+                    3 -> { scale = 0.92f; dy = -35f * sin(t * Math.PI * 2).toFloat(); dx = 25f * cos(t * Math.PI * 2).toFloat() }
+                    4 -> { scale = 0.98f; deg = -5f + 10f * t }
+                }
+
+                matrix.postTranslate(-scaledBase.width / 2f, -scaledBase.height / 2f)
+                matrix.postScale(scale, scale)
+                matrix.postRotate(deg)
+                matrix.postTranslate(width / 2f + dx, height / 2f + dy)
+
+                canvas.drawBitmap(scaledBase, matrix, paint)
+                inputSurface.unlockCanvasAndPost(canvas)
+
+                while (true) {
+                    val outIdx = encoder.dequeueOutputBuffer(bufferInfo, 5000)
+                    if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break
+                    else if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        trackIndex = muxer.addTrack(encoder.outputFormat)
+                        muxer.start()
+                        muxerStarted = true
+                    } else if (outIdx >= 0) {
+                        val encodedData = encoder.getOutputBuffer(outIdx) ?: continue
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) bufferInfo.size = 0
+                        if (bufferInfo.size != 0 && muxerStarted) {
+                            encodedData.position(bufferInfo.offset)
+                            encodedData.limit(bufferInfo.offset + bufferInfo.size)
+                            bufferInfo.presentationTimeUs = (frame * 1_000_000L) / fps
+                            muxer.writeSampleData(trackIndex, encodedData, bufferInfo)
+                        }
+                        encoder.releaseOutputBuffer(outIdx, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                    }
+                }
+            }
+
+            encoder.signalEndOfInputStream()
+            while (true) {
+                val outIdx = encoder.dequeueOutputBuffer(bufferInfo, 10000)
+                if (outIdx < 0) break
+                val encodedData = encoder.getOutputBuffer(outIdx) ?: continue
+                if (bufferInfo.size != 0 && muxerStarted) {
+                    encodedData.position(bufferInfo.offset)
+                    encodedData.limit(bufferInfo.offset + bufferInfo.size)
+                    muxer.writeSampleData(trackIndex, encodedData, bufferInfo)
+                }
+                encoder.releaseOutputBuffer(outIdx, false)
+                if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+            }
+
+            encoder.stop()
+            encoder.release()
+            inputSurface.release()
+            if (muxerStarted) muxer.stop()
+            muxer.release()
+
+            val videoName = "Myapp_Motion_${System.currentTimeMillis()}.mp4"
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, videoName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Myapp")
+                }
+            }
+            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+            contentResolver.openOutputStream(uri)?.use { out ->
+                FileInputStream(tempFile).use { input -> input.copyTo(out) }
+            }
+            tempFile.delete()
+            true
+        } catch (e: Exception) {
+            try { encoder?.release() } catch (_: Exception) {}
+            try { inputSurface?.release() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}
+            false
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        previewAnimator?.cancel()
         scope.cancel()
     }
 }
