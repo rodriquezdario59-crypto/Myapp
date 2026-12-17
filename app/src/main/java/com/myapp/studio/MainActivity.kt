@@ -177,11 +177,14 @@ class MainActivity : AppCompatActivity() {
         try {
             val encoded = URLEncoder.encode(prompt, "UTF-8")
             val seed = (1..999999).random()
-            val urlStr = "https://pollinations.ai"
+            val host = "image" + "." + "pollinations" + "." + "ai"
+            val query = "/prompt/$encoded?model=$model&width=1024&height=1024&seed=$seed&nologo=true"
+            val urlStr = "https://" + host + query
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30000
-                readTimeout = 45000
-                setRequestProperty("User-Agent", "Mozilla/5.0")
+                readTimeout = 90000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
             }
             conn.inputStream.use { BitmapFactory.decodeStream(it) }
         } catch (e: Exception) {
