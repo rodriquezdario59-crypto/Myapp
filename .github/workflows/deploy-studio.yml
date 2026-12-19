@@ -12,7 +12,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: myapp-ai-studio-pages-v2
   cancel-in-progress: true
 jobs:
   build:
