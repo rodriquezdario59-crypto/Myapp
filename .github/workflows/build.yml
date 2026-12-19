@@ -2,7 +2,7 @@ name: Build Myapp APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/myapp-ai-studio-apk-flux-persistent ]
   workflow_dispatch:
 
 jobs:
