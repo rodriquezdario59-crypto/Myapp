@@ -1,0 +1,6 @@
+name = "myapp-ai-studio"
+compatibility_date = "2026-12-19"
+pages_build_output_dir = "."
+
+[ai]
+binding = "AI"
