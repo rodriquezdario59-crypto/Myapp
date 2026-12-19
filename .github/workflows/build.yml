@@ -2,6 +2,8 @@ name: Build Myapp APK
 
 on:
   push:
+    branches: [ main, "feature/photo-real-video-ai" ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 

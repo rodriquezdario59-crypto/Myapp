@@ -132,18 +132,19 @@ class MainActivity : AppCompatActivity() {
         }
         val modelSpinner = Spinner(this).apply {
             val models = listOf("flux (Alta Calidad)", "turbo (Ultra Rápido)", "flux-realism (Fotorrealista)")
+            setSelection(2)
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, models)
             background = makeCardBg()
         }
 
         val styleLabel = TextView(this).apply {
-            text = "Estilo creativo:"
+            text = "Estilo de imagen (predeterminado: fotorrealista):"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
         }
         val styleSpinner = Spinner(this).apply {
             val styles = listOf(
-                "Natural (Según tu texto)",
+                "FOTORREALISMO (Foto auténtica)",
                 "Cinematográfico 8K",
                 "Anime vibrante",
                 "3D Pixar / Disney",
@@ -268,7 +269,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val motionLabel = TextView(this).apply {
-            text = "Tipo de movimiento cinematográfico:"
+            text = "Movimiento de cámara:"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
         }
@@ -319,7 +320,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val exportVideoBtn = Button(this).apply {
-            text = "🎥 EXPORTAR VIDEO MP4 A GALERÍA"
+            text = "🎥 EXPORTAR EFECTO MP4 A GALERÍA"
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             background = GradientDrawable(
@@ -336,6 +337,13 @@ class MainActivity : AppCompatActivity() {
         animSection.addView(pickPhotoBtn)
         animSection.addView(space(20))
         animSection.addView(motionLabel)
+        val motionNotice = TextView(this).apply {
+            text = "IMPORTANTE: estos movimientos animan la foto completa (zoom, paneo y giro). No hacen caminar, volar ni bailar al sujeto. La generación de video IA real requiere conectar un proveedor de video y su autorización segura."
+            setTextColor(Color.parseColor("#FBBF24"))
+            textSize = 12f
+            setPadding(4, 10, 4, 14)
+        }
+        animSection.addView(motionNotice)
         animSection.addView(motionSpinner)
         animSection.addView(space(20))
         animSection.addView(animFrameContainer)
@@ -396,6 +404,7 @@ class MainActivity : AppCompatActivity() {
 
             val selectedModel = modelSpinner.selectedItem.toString().substringBefore(" ")
             val styleBoost = when (styleSpinner.selectedItemPosition) {
+                0 -> ", photorealistic documentary photography, true-to-life natural skin texture, realistic anatomy, authentic material textures, physically accurate lighting, fine details, sharp focus, natural color grading, professional full-frame camera photograph, no illustration, no CGI, no painting"
                 1 -> ", cinematic lighting, 8k resolution, photorealistic, highly detailed"
                 2 -> ", vibrant anime style, studio ghibli and makoto shinkai aesthetic, masterpiece"
                 3 -> ", 3d pixar animation render, octane render, soft volumetric lighting"
@@ -422,7 +431,7 @@ class MainActivity : AppCompatActivity() {
                     currentBitmap = bitmap
                     imagePreview.setImageBitmap(bitmap)
                     actionRow.visibility = View.VISIBLE
-                    statusText.text = "¡Listo! Puedes cambiar estilo/modelo y volver a generar cuando quieras."
+                    statusText.text = "¡Imagen generada! Se usó el ajuste fotorrealista. Puedes cambiar el estilo y volver a generar."
                 } else {
                     statusText.text = "El servidor tardó en responder. Toca Generar de nuevo."
                 }
@@ -458,7 +467,7 @@ class MainActivity : AppCompatActivity() {
             }
             exportVideoBtn.isEnabled = false
             videoProgress.visibility = View.VISIBLE
-            animStatusText.text = "Renderizando video MP4 animado (4 segundos)..."
+            animStatusText.text = "Creando MP4 con efecto de cámara sobre la foto (no es video IA generativo)..."
             val motionType = motionSpinner.selectedItemPosition
 
             scope.launch {
