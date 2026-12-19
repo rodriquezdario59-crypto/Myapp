@@ -11,13 +11,13 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}.shell{max-width
 @media(max-width:760px){.shell{padding:15px}.layout{grid-template-columns:1fr}.preview{min-height:230px}.feature-grid{grid-template-columns:1fr}.top{align-items:flex-start}.status{font-size:10px}}
 </style></head>
 <body><main class="shell">
-<header class="top"><div class="brand"><div class="mark">✦</div><div><b>MYAPP AI STUDIO</b><small>CREATIVE INTELLIGENCE</small></div></div><div class="status">● Plataforma en construcción</div></header>
+<header class="top"><div class="brand"><div class="mark">✦</div><div><b>MYAPP AI STUDIO</b><small>CREATIVE INTELLIGENCE</small></div></div><div class="status">● Motor FLUX preparado · falta activar Cloudflare</div></header>
 <section class="hero"><div class="eyebrow">Tu estudio creativo</div><h1>Imagina. Crea. Da vida.</h1><p>Un espacio para crear fotografías fotorrealistas y transformar imágenes en vídeos con movimiento generado por inteligencia artificial.</p></section>
 <nav class="tabs" aria-label="Secciones"><button class="tab active" data-tab="photo">✧ Fotos IA</button><button class="tab" data-tab="video">▶ Vídeo IA</button><button class="tab" data-tab="gallery">▦ Galería</button><button class="tab" data-tab="engines">⚙ Motores</button></nav>
-<section id="photo" class="view"><div class="layout"><article class="card"><h2>Generador de fotografías</h2><p class="sub">Describe la imagen que quieres crear.</p><label class="field" for="photoPrompt">Describe tu fotografía</label><textarea id="photoPrompt" placeholder="Ejemplo: retrato fotográfico realista de una mujer caminando por una calle de París al atardecer, luz natural, detalles nítidos..."></textarea><div class="row"><div><label class="field" for="photoModel">Motor de imagen</label><select id="photoModel"><option>Flux Realism (por verificar)</option><option>Wan / alternativa abierta</option><option>Otro motor compatible</option></select></div><div><label class="field" for="photoRatio">Formato</label><select id="photoRatio"><option>Vertical 9:16</option><option>Cuadrado 1:1</option><option>Horizontal 16:9</option></select></div></div><div class="actions"><button class="btn primary" id="photoGenerate">Preparar generación</button><button class="btn secondary" id="clearPhoto">Limpiar</button></div><div class="notice"><b>Conexión pendiente:</b> el diseño está preparado, pero todavía no hay un proveedor de generación conectado. No se mostrarán imágenes falsas como si fueran resultados de IA.</div></article><aside class="card"><h2>Vista previa</h2><p class="sub">Aquí aparecerá tu fotografía generada.</p><div class="preview" id="photoPreview"><div class="empty">✧<strong>Tu creación aparecerá aquí</strong>Cuando conectemos un motor real podrás verla y descargarla.</div></div></aside></div></section>
-<section id="video" class="view hidden"><div class="layout"><article class="card"><h2>Imagen a vídeo IA</h2><p class="sub">Sube una imagen y explica el movimiento que deseas.</p><label class="field" for="videoPrompt">¿Qué debe suceder en el vídeo?</label><textarea id="videoPrompt" placeholder="Ejemplo: la persona comienza a caminar naturalmente, el cabello se mueve con la brisa y la cámara la acompaña..."></textarea><label class="field">Imagen de inicio</label><label class="upload">＋ Elegir fotografía<input id="videoFile" type="file" accept="image/*"></label><div class="actions"><button class="btn primary" id="videoGenerate">Preparar vídeo IA</button></div><div class="notice"><b>Motor de vídeo pendiente:</b> Wan 2.2 y otros proveedores se evaluarán antes de conectarlos. Los efectos de zoom o paneo no se presentarán como vídeo generativo.</div></article><aside class="card"><h2>Fotograma inicial</h2><p class="sub">Vista previa de tu imagen.</p><div class="preview" id="videoPreview"><div class="empty">▶<strong>Sube una fotografía</strong>La imagen seleccionada se mostrará aquí.</div></div></aside></div></section>
+<section id="photo" class="view"><div class="layout"><article class="card"><h2>Generador de fotografías</h2><p class="sub">Describe la imagen que quieres crear.</p><label class="field" for="photoPrompt">Describe tu fotografía</label><textarea id="photoPrompt" placeholder="Ejemplo: retrato fotográfico realista de una mujer caminando por una calle de París al atardecer, luz natural, detalles nítidos..."></textarea><div class="row"><div><label class="field" for="photoModel">Motor de imagen</label><select id="photoModel"><option>FLUX.1 schnell · Cloudflare</option><option>Wan / alternativa abierta</option><option>Otro motor compatible</option></select></div><div><label class="field" for="photoRatio">Formato</label><select id="photoRatio"><option>Vertical 9:16</option><option>Cuadrado 1:1</option><option>Horizontal 16:9</option></select></div></div><div class="actions"><button class="btn primary" id="photoGenerate">Generar fotografía</button><button class="btn secondary" id="clearPhoto">Limpiar</button></div><div class="notice"><b>Motor real seleccionado:</b> FLUX.1 schnell de Cloudflare Workers AI. La generación se activa al publicar esta web en Cloudflare Pages y conectar la vinculación Workers AI. La cuota gratuita es de 10.000 Neurons al día; al agotarse, las generaciones se detienen.</div></article><aside class="card"><h2>Vista previa</h2><p class="sub">Aquí aparecerá tu fotografía generada.</p><div class="preview" id="photoPreview"><div class="empty">✧<strong>Tu creación aparecerá aquí</strong>Cuando conectemos un motor real podrás verla y descargarla.</div></div></aside></div></section>
+<section id="video" class="view hidden"><div class="layout"><article class="card"><h2>Imagen a vídeo IA</h2><p class="sub">Sube una imagen y explica el movimiento que deseas.</p><label class="field" for="videoPrompt">¿Qué debe suceder en el vídeo?</label><textarea id="videoPrompt" placeholder="Ejemplo: la persona comienza a caminar naturalmente, el cabello se mueve con la brisa y la cámara la acompaña..."></textarea><label class="field">Imagen de inicio</label><label class="upload">＋ Elegir fotografía<input id="videoFile" type="file" accept="image/*"></label><div class="actions"><button class="btn primary" id="videoGenerate">Preparar vídeo IA</button></div><div class="notice"><b>Vídeo IA:</b> el modelo Wan 3.0 está disponible a través de Cloudflare, pero su proveedor cobra por segundo (desde 0,05 USD/s en 480p). No lo activo para evitar cargos sin tu autorización. No se simularán vídeos.</div></article><aside class="card"><h2>Fotograma inicial</h2><p class="sub">Vista previa de tu imagen.</p><div class="preview" id="videoPreview"><div class="empty">▶<strong>Sube una fotografía</strong>La imagen seleccionada se mostrará aquí.</div></div></aside></div></section>
 <section id="gallery" class="view hidden"><div class="card"><h2>Mi galería</h2><p class="sub">Tus creaciones se organizarán aquí cuando conectemos el almacenamiento.</p><div class="preview"><div class="empty">▦<strong>Tu galería está lista para comenzar</strong>Aún no hay creaciones guardadas.</div></div></div></section>
-<section id="engines" class="view hidden"><div class="card"><h2>Centro de motores IA</h2><p class="sub">Estado transparente de cada proveedor. Ningún motor se marcará como activo sin una prueba real.</p><div class="feature-grid"><div class="mini"><b>FLUX / Fotorrealismo</b><span>Por conectar y verificar disponibilidad gratuita.</span></div><div class="mini"><b>Wan 2.2 / Vídeo</b><span>Modelo abierto; requiere GPU remota compatible.</span></div><div class="mini"><b>PixVerse</b><span>Créditos gratuitos web; API no confirmada como gratuita.</span></div><div class="mini"><b>Magic Hour</b><span>Prueba limitada; no es cuota diaria permanente.</span></div><div class="mini"><b>Almacenamiento</b><span>Diseño preparado; conexión pendiente.</span></div><div class="mini"><b>Seguridad</b><span>Las claves privadas irán en servidor, nunca en la APK.</span></div></div></div></section>
+<section id="engines" class="view hidden"><div class="card"><h2>Centro de motores IA</h2><p class="sub">Estado transparente de cada proveedor. Ningún motor se marcará como activo sin una prueba real.</p><div class="feature-grid"><div class="mini"><b>FLUX / Fotorrealismo</b><span>Integración preparada: FLUX.1 schnell. Requiere Workers AI activo en Cloudflare Pages.</span></div><div class="mini"><b>Wan 2.2 / Vídeo</b><span>Wan 3.0 disponible mediante proveedor externo; servicio de pago por segundo. Desactivado.</span></div><div class="mini"><b>PixVerse</b><span>No conectado: cuota API gratuita no confirmada.</span></div><div class="mini"><b>Magic Hour</b><span>No conectado: prueba limitada, sin gratuidad permanente.</span></div><div class="mini"><b>Almacenamiento</b><span>Diseño preparado; conexión pendiente.</span></div><div class="mini"><b>Seguridad</b><span>Las claves privadas irán en servidor, nunca en la APK.</span></div></div></div></section>
 <footer class="footer">MYAPP AI STUDIO · Proyecto en desarrollo · Sin generaciones simuladas</footer></main><div class="toast" id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);let selectedImage=null;
@@ -27,4 +27,60 @@ $('clearPhoto').addEventListener('click',()=>{$('photoPrompt').value='';$('photo
 $('photoGenerate').addEventListener('click',()=>{if(!$('photoPrompt').value.trim()){toast('Escribe primero cómo quieres tu fotografía.');return}toast('El formulario está listo. Falta conectar y probar un motor real de imágenes.')});
 $('videoFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){toast('Selecciona un archivo de imagen.');return}if(selectedImage)URL.revokeObjectURL(selectedImage);selectedImage=URL.createObjectURL(f);$('videoPreview').innerHTML='';const img=document.createElement('img');img.alt='Imagen seleccionada para animar';img.src=selectedImage;$('videoPreview').appendChild(img)});
 $('videoGenerate').addEventListener('click',()=>{if(!$('videoPrompt').value.trim()){toast('Describe primero el movimiento que deseas.');return}if(!$('videoFile').files.length){toast('Selecciona primero una fotografía.');return}toast('Imagen y descripción preparadas. Falta conectar el motor de vídeo IA real.')});
-</script></body></html>
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const button = $("photoGenerate");
+  if (button) button.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const prompt = $("photoPrompt").value.trim();
+    const aspect = $("photoRatio").value.startsWith("Vertical") ? "9:16" :
+      $("photoRatio").value.startsWith("Horizontal") ? "16:9" : "1:1";
+    if (!prompt) { toast("Escribe primero cómo quieres tu fotografía."); return; }
+    button.disabled = true;
+    button.textContent = "Generando con FLUX…";
+    $("photoPreview").innerHTML = '<div class="empty">✧<strong>Generando imagen real…</strong>El motor FLUX está trabajando. Puede tardar un poco.</div>';
+    try {
+      const response = await fetch("./api/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, aspect })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "El servicio de imágenes no está disponible.");
+      const imageUrl = "data:" + (data.mimeType || "image/jpeg") + ";base64," + data.image;
+      $("photoPreview").innerHTML = "";
+      const img = document.createElement("img");
+      img.alt = "Imagen generada con FLUX.1 schnell";
+      img.src = imageUrl;
+      $("photoPreview").appendChild(img);
+      const download = document.createElement("a");
+      download.href = imageUrl;
+      download.download = "myapp-flux-" + Date.now() + ".jpg";
+      download.className = "btn primary";
+      download.textContent = "Descargar imagen";
+      download.style.display = "inline-block";
+      download.style.marginTop = "12px";
+      $("photoPreview").appendChild(download);
+      toast("Imagen generada correctamente con FLUX.1 schnell.");
+    } catch (error) {
+      $("photoPreview").innerHTML = '<div class="empty">✧<strong>No se pudo generar todavía</strong></div>';
+      toast(error.message || "No se pudo conectar con el motor.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generar fotografía";
+    }
+  }, true);
+
+  const videoButton = $("videoGenerate");
+  if (videoButton) videoButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toast("El motor de vídeo Wan requiere pago por segundo. Está desactivado para protegerte de cargos.");
+  }, true);
+})();
+</script>
+
+</body></html>
