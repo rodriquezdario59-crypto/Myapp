@@ -1,0 +1,11 @@
+# Hugging Face ZeroGPU provides its compatible PyTorch runtime.
+# Do not pin/install torch here; use the runtime supplied by ZeroGPU.
+gradio>=5.0,<6.0
+spaces
+transformers>=4.49.0
+accelerate>=1.2.0
+sentencepiece
+ftfy
+imageio[ffmpeg]
+# Wan 2.2 TI2V-5B currently needs recent Diffusers code from the main branch.
+git+https://github.com/huggingface/diffusers
