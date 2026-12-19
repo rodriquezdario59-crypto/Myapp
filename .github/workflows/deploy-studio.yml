@@ -2,7 +2,7 @@ name: Deploy MYAPP AI STUDIO
 on:
   push:
     branches:
-      - feature/myapp-ai-studio-web
+      - feature/myapp-ai-studio-web-clean
     paths:
       - "web/**"
       - ".github/workflows/deploy-studio.yml"
