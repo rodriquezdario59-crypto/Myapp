@@ -15,6 +15,9 @@ import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.*
+import androidx.work.*
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.io.FileInputStream
 import java.net.HttpURLConnection
@@ -169,6 +172,17 @@ class MainActivity : AppCompatActivity() {
             background = makeCardBg()
         }
 
+        var protectedConnection = getSharedPreferences("myapp_ai", MODE_PRIVATE).getBoolean("protectedConnection", true)
+        val connectionBtn = Button(this).apply {
+            text = if (protectedConnection) "🛡️ MANTENER CONEXIÓN: ACTIVADO" else "🔌 MANTENER CONEXIÓN: DESACTIVADO"
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#173451"))
+                cornerRadius = 24f
+                setStroke(2, Color.parseColor("#38BDF8"))
+            }
+        }
+
         val generateBtn = Button(this).apply {
             text = "✨ GENERAR IMAGEN"
             setTextColor(Color.WHITE)
@@ -247,6 +261,8 @@ class MainActivity : AppCompatActivity() {
         imageSection.addView(ratioSpinner)
         imageSection.addView(space(24))
         imageSection.addView(generateBtn)
+        imageSection.addView(space(10))
+        imageSection.addView(connectionBtn)
         imageSection.addView(progressBar)
         imageSection.addView(statusText)
         imageSection.addView(imagePreview)
@@ -354,6 +370,20 @@ class MainActivity : AppCompatActivity() {
         root.addView(container)
         setContentView(root)
 
+        val savedPrefs = getSharedPreferences("myapp_ai", MODE_PRIVATE)
+        savedPrefs.getString("lastImageUri", null)?.let { savedUri ->
+            try {
+                contentResolver.openInputStream(Uri.parse(savedUri))?.use { stream ->
+                    BitmapFactory.decodeStream(stream)?.let { savedBitmap ->
+                        currentBitmap = savedBitmap
+                        imagePreview.setImageBitmap(savedBitmap)
+                        actionRow.visibility = View.VISIBLE
+                        statusText.text = "Última imagen recuperada desde Galería."
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+
         fun selectTab(isImageTab: Boolean) {
             imageSection.visibility = if (isImageTab) View.VISIBLE else View.GONE
             animSection.visibility = if (isImageTab) View.GONE else View.VISIBLE
@@ -387,46 +417,80 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        fun observeFluxWork(workId: UUID) {
+            WorkManager.getInstance(this).getWorkInfoByIdLiveData(workId).observe(this) { info ->
+                if (info == null) return@observe
+                when (info.state) {
+                    WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+                        generateBtn.isEnabled = false
+                        progressBar.visibility = View.VISIBLE
+                        statusText.text = if (protectedConnection) "Generación protegida: conexión en segundo plano..." else "Generando con FLUX..."
+                    }
+                    WorkInfo.State.SUCCEEDED -> {
+                        progressBar.visibility = View.GONE
+                        generateBtn.isEnabled = true
+                        val uriText = info.outputData.getString("imageUri")
+                        val bitmap = try {
+                            uriText?.let { contentResolver.openInputStream(Uri.parse(it))?.use { stream -> BitmapFactory.decodeStream(stream) } }
+                        } catch (_: Exception) { null }
+                        if (bitmap != null) {
+                            currentBitmap = bitmap
+                            imagePreview.setImageBitmap(bitmap)
+                            actionRow.visibility = View.VISIBLE
+                            statusText.text = "¡Imagen creada con FLUX y guardada en Galería!"
+                            getSharedPreferences("myapp_ai", MODE_PRIVATE).edit().putString("lastImageUri", uriText).remove("pendingWorkId").apply()
+                        } else {
+                            statusText.text = "La imagen quedó guardada en Galería, pero no se pudo abrir la vista previa."
+                        }
+                    }
+                    WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
+                        progressBar.visibility = View.GONE
+                        generateBtn.isEnabled = true
+                        statusText.text = info.outputData.getString("error") ?: "No se pudo generar la imagen. Comprueba la conexión e inténtalo otra vez."
+                        getSharedPreferences("myapp_ai", MODE_PRIVATE).edit().remove("pendingWorkId").apply()
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        savedPrefs.getString("pendingWorkId", null)?.let { pendingId ->
+            try { observeFluxWork(UUID.fromString(pendingId)) } catch (_: Exception) { }
+        }
+
+        connectionBtn.setOnClickListener {
+            protectedConnection = !protectedConnection
+            getSharedPreferences("myapp_ai", MODE_PRIVATE).edit().putBoolean("protectedConnection", protectedConnection).apply()
+            connectionBtn.text = if (protectedConnection) "🛡️ MANTENER CONEXIÓN: ACTIVADO" else "🔌 MANTENER CONEXIÓN: DESACTIVADO"
+            statusText.text = if (protectedConnection) "Protección activada: la generación continuará en segundo plano y reintentará si se corta la red." else "Protección desactivada: no habrá reintentos automáticos."
+        }
+
         generateBtn.setOnClickListener {
-            val basePrompt = promptInput.text.toString().trim()
-            if (basePrompt.isEmpty()) {
+            val prompt = promptInput.text.toString().trim()
+            if (prompt.isEmpty()) {
                 Toast.makeText(this, "Escribe una descripción primero", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-
-            val selectedModel = modelSpinner.selectedItem.toString().substringBefore(" ")
-            val styleBoost = when (styleSpinner.selectedItemPosition) {
-                1 -> ", cinematic lighting, 8k resolution, photorealistic, highly detailed"
-                2 -> ", vibrant anime style, studio ghibli and makoto shinkai aesthetic, masterpiece"
-                3 -> ", 3d pixar animation render, octane render, soft volumetric lighting"
-                4 -> ", cyberpunk neon lights, futuristic glowing atmosphere, synthwave"
-                5 -> ", classic oil painting on canvas, visible brushstrokes, fine art"
-                else -> ""
+            val aspect = when (ratioSpinner.selectedItemPosition) {
+                1 -> "9:16"
+                2 -> "16:9"
+                else -> "1:1"
             }
-            val (w, h) = when (ratioSpinner.selectedItemPosition) {
-                1 -> Pair(768, 1344)
-                2 -> Pair(1344, 768)
-                else -> Pair(1024, 1024)
-            }
-
             generateBtn.isEnabled = false
             progressBar.visibility = View.VISIBLE
-            statusText.text = "Creando nueva imagen con IA..."
-
-            scope.launch {
-                val bitmap = fetchAiImage(basePrompt + styleBoost, selectedModel, w, h)
-                progressBar.visibility = View.GONE
-                generateBtn.isEnabled = true
-
-                if (bitmap != null) {
-                    currentBitmap = bitmap
-                    imagePreview.setImageBitmap(bitmap)
-                    actionRow.visibility = View.VISIBLE
-                    statusText.text = "¡Listo! Puedes cambiar estilo/modelo y volver a generar cuando quieras."
-                } else {
-                    statusText.text = "El servidor tardó en responder. Toca Generar de nuevo."
-                }
-            }
+            statusText.text = "Enviando solicitud al motor FLUX de Cloudflare..."
+            val request = OneTimeWorkRequestBuilder<FluxImageWorker>()
+                .setInputData(workDataOf(
+                    "prompt" to prompt,
+                    "aspect" to aspect,
+                    "autoReconnect" to protectedConnection
+                ))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            getSharedPreferences("myapp_ai", MODE_PRIVATE).edit().putString("pendingWorkId", request.id.toString()).apply()
+            WorkManager.getInstance(this).enqueue(request)
+            observeFluxWork(request.id)
         }
 
         saveBtn.setOnClickListener {
