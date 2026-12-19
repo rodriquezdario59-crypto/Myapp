@@ -1,0 +1,14 @@
+{
+  "name": "MYAPP AI STUDIO",
+  "short_name": "MYAPP STUDIO",
+  "description": "Estudio creativo de imágenes y proyectos de vídeo con IA.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071426",
+  "theme_color": "#071426",
+  "icons": [
+    {"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
