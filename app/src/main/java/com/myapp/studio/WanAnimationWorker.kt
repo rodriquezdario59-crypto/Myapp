@@ -25,8 +25,10 @@ class WanAnimationWorker(context: Context, params: WorkerParameters) : Coroutine
         var c: HttpURLConnection? = null
         try {
             val base = "https://sujok59-myapp-ai-studio-motion.hf.space"
-            val bytes = applicationContext.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
-                ?: return@withContext Result.failure(workDataOf("error" to "No se pudo leer la fotografía."))
+            val photoUri = Uri.parse(uri)
+            val bytes = if (photoUri.scheme == "file") File(photoUri.path!!).readBytes()
+                else applicationContext.contentResolver.openInputStream(photoUri)?.use { it.readBytes() }
+            if (bytes == null || bytes.isEmpty()) return@withContext Result.failure(workDataOf("error" to "No se pudo leer la fotografía."))
             val boundary = "----Myapp" + UUID.randomUUID().toString().replace("-", "")
             c = open("$base/gradio_api/upload", "POST").apply { doOutput = true; setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary") }
             c.outputStream.use { o ->
