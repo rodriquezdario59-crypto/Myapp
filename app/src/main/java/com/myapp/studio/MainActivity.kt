@@ -526,7 +526,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            requestWanVideo(photo, false, videoProgress, previewMotionBtn, exportVideoBtn)
+            requestWanVideo(photo, motionSpinner.selectedItemPosition, false, videoProgress, previewMotionBtn, exportVideoBtn)
         }
 
         exportVideoBtn.setOnClickListener {
@@ -535,11 +535,11 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            requestWanVideo(photo, true, videoProgress, previewMotionBtn, exportVideoBtn)
+            requestWanVideo(photo, motionSpinner.selectedItemPosition, true, videoProgress, previewMotionBtn, exportVideoBtn)
         }
     }
 
-    private fun requestWanVideo(photo: Uri, saveToGallery: Boolean, progress: ProgressBar, preview: Button, export: Button) {
+    private fun requestWanVideo(photo: Uri, motionType: Int, saveToGallery: Boolean, progress: ProgressBar, preview: Button, export: Button) {
         preview.isEnabled = false
         export.isEnabled = false
         progress.visibility = View.VISIBLE
@@ -551,7 +551,7 @@ class MainActivity : AppCompatActivity() {
             "The subject moves gently and naturally through the scene with realistic motion. Keep the camera steady and preserve identity.",
             "The subject makes a natural dynamic turn and continues moving realistically. Keep the camera steady and preserve identity."
         )
-        val prompt = descriptions.getOrElse(0) { descriptions[0] }
+        val prompt = descriptions.getOrElse(motionType) { descriptions[0] }
         val request = OneTimeWorkRequestBuilder<WanAnimationWorker>()
             .setInputData(workDataOf("imageUri" to photo.toString(), "prompt" to prompt, "seed" to 12345))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
