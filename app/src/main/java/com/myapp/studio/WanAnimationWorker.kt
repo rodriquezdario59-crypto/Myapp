@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -37,7 +38,10 @@ class WanAnimationWorker(context: Context, params: WorkerParameters) : Coroutine
             }
             val us = c.responseCode
             val ut = (if (us in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
-            if (us !in 200..299) return@withContext Result.failure(workDataOf("error" to "Hugging Face rechazó la foto (HTTP $us)."))
+            if (us !in 200..299) {
+                if ((us == 408 || us == 429 || us >= 500) && runAttemptCount < 4) return@withContext Result.retry()
+                return@withContext Result.failure(workDataOf("error" to "Hugging Face rechazó la foto (HTTP $us)."))
+            }
             val uploaded = JSONArray(ut).optString(0)
             if (uploaded.isBlank()) return@withContext Result.failure(workDataOf("error" to "No se recibió la foto cargada."))
             c.disconnect(); c = null
@@ -46,7 +50,10 @@ class WanAnimationWorker(context: Context, params: WorkerParameters) : Coroutine
             c.outputStream.use { it.write(JSONObject().put("data", data).toString().toByteArray()) }
             val cs = c.responseCode
             val ct = (if (cs in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
-            if (cs !in 200..299) return@withContext Result.failure(workDataOf("error" to "Wan 2.2 respondió HTTP $cs."))
+            if (cs !in 200..299) {
+                if ((cs == 408 || cs == 429 || cs >= 500) && runAttemptCount < 4) return@withContext Result.retry()
+                return@withContext Result.failure(workDataOf("error" to "Wan 2.2 respondió HTTP $cs."))
+            }
             val event = JSONObject(ct).optString("event_id")
             if (event.isBlank()) return@withContext Result.failure(workDataOf("error" to "No se recibió el identificador de generación."))
             c.disconnect(); c = null
@@ -65,8 +72,11 @@ class WanAnimationWorker(context: Context, params: WorkerParameters) : Coroutine
             c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
             if (file.length() < 1024) return@withContext Result.failure(workDataOf("error" to "El MP4 está vacío o incompleto."))
             Result.success(workDataOf("videoPath" to file.absolutePath))
+        } catch (e: IOException) {
+            if (runAttemptCount < 4) Result.retry()
+            else Result.failure(workDataOf("error" to ("Se perdió la conexión con Wan 2.2 después de varios intentos: " + (e.message ?: "error de red"))))
         } catch (e: Exception) {
-            Result.failure(workDataOf("error" to ("Error conectando con Wan 2.2: " + (e.message ?: "desconocido"))))
+            Result.failure(workDataOf("error" to ("Error procesando la respuesta de Wan 2.2: " + (e.message ?: "desconocido"))))
         } finally { c?.disconnect() }
     }
 }
