@@ -421,10 +421,13 @@ class MainActivity : AppCompatActivity() {
         sendToAnimBtn.setOnClickListener {
             currentBitmap?.let {
                 animBitmap = it
+                val photoFile = File(cacheDir, "myapp_source_${System.currentTimeMillis()}.jpg")
+                photoFile.outputStream().use { out -> it.compress(Bitmap.CompressFormat.JPEG, 95, out) }
+                selectedPhotoUri = Uri.fromFile(photoFile)
                 animImageView.setImageBitmap(it)
                 animImageView.visibility = View.VISIBLE
                 animVideoView.visibility = View.GONE
-                animStatusText.text = "¡Imagen lista! Elige un movimiento y dale a Previsualizar o Exportar Video."
+                animStatusText.text = "¡Imagen lista para animación IA Wan 2.2!"
                 selectTab(false)
             }
         }
