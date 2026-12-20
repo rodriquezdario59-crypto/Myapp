@@ -301,6 +301,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             minLines = 4
             maxLines = 7
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
             gravity = Gravity.TOP or Gravity.START
             setPadding(34, 30, 34, 30)
             background = makeCardBg()
