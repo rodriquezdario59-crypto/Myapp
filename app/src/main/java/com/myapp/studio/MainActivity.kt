@@ -57,7 +57,7 @@ class MainActivity : Activity() {
             }
         }
 
-        val urlApp = "https://" + "op-ai-studio" + ".vercel.app"
+        val urlApp = "https://" + "myapp-ia" + ".vercel.app"
         webView.loadUrl(urlApp)
     }
 
