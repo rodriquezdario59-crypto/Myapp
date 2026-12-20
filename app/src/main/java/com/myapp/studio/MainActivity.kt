@@ -33,16 +33,22 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var previewAnimator: ValueAnimator? = null
     private lateinit var animImageView: ImageView
+    private lateinit var animVideoView: VideoView
+    private var selectedPhotoUri: Uri? = null
+    private var generatedVideoFile: File? = null
     private lateinit var animStatusText: TextView
 
     private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
+            selectedPhotoUri = it
             try {
                 contentResolver.openInputStream(it)?.use { stream ->
                     val bmp = BitmapFactory.decodeStream(stream)
                     if (bmp != null) {
                         animBitmap = bmp
                         animImageView.setImageBitmap(bmp)
+                        animImageView.visibility = View.VISIBLE
+                        animVideoView.visibility = View.GONE
                         animStatusText.text = "Foto cargada. Elige un movimiento y presiona Previsualizar o Guardar Video."
                     }
                 }
@@ -316,6 +322,8 @@ class MainActivity : AppCompatActivity() {
             minimumHeight = 650
         }
         animFrameContainer.addView(animImageView)
+        animVideoView = VideoView(this).apply { visibility = View.GONE }
+        animFrameContainer.addView(animVideoView, FrameLayout.LayoutParams(-1, -1))
 
         animStatusText = TextView(this).apply {
             text = "Genera una imagen o elige una foto de tu galería para animarla."
@@ -404,6 +412,8 @@ class MainActivity : AppCompatActivity() {
             if (animBitmap == null && currentBitmap != null) {
                 animBitmap = currentBitmap
                 animImageView.setImageBitmap(animBitmap)
+                animImageView.visibility = View.VISIBLE
+                animVideoView.visibility = View.GONE
             }
             selectTab(false)
         }
@@ -412,6 +422,8 @@ class MainActivity : AppCompatActivity() {
             currentBitmap?.let {
                 animBitmap = it
                 animImageView.setImageBitmap(it)
+                animImageView.visibility = View.VISIBLE
+                animVideoView.visibility = View.GONE
                 animStatusText.text = "¡Imagen lista! Elige un movimiento y dale a Previsualizar o Exportar Video."
                 selectTab(false)
             }
@@ -506,38 +518,90 @@ class MainActivity : AppCompatActivity() {
         pickPhotoBtn.setOnClickListener { pickImageLauncher.launch("image/*") }
 
         previewMotionBtn.setOnClickListener {
-            val bmp = animBitmap
-            if (bmp == null) {
-                Toast.makeText(this, "Primero genera o elige una foto", Toast.LENGTH_SHORT).show()
+            val photo = selectedPhotoUri
+            if (animBitmap == null || photo == null) {
+                Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            startLivePreview(motionSpinner.selectedItemPosition)
+            requestWanVideo(photo, false, videoProgress, previewMotionBtn, exportVideoBtn)
         }
 
         exportVideoBtn.setOnClickListener {
-            val bmp = animBitmap
-            if (bmp == null) {
-                Toast.makeText(this, "Primero genera o elige una foto", Toast.LENGTH_SHORT).show()
+            val photo = selectedPhotoUri
+            if (animBitmap == null || photo == null) {
+                Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            exportVideoBtn.isEnabled = false
-            videoProgress.visibility = View.VISIBLE
-            animStatusText.text = "Renderizando video MP4 animado (4 segundos)..."
-            val motionType = motionSpinner.selectedItemPosition
+            requestWanVideo(photo, true, videoProgress, previewMotionBtn, exportVideoBtn)
+        }
+    }
 
-            scope.launch {
-                val ok = renderAndSaveMp4(bmp, motionType)
-                videoProgress.visibility = View.GONE
-                exportVideoBtn.isEnabled = true
-                if (ok) {
-                    animStatusText.text = "🎉 ¡Video MP4 guardado en tu Galería (carpeta Movies/Myapp)!"
-                    Toast.makeText(this@MainActivity, "Video guardado en Galería", Toast.LENGTH_LONG).show()
-                } else {
-                    animStatusText.text = "No se pudo exportar el video en este dispositivo."
+    private fun requestWanVideo(photo: Uri, saveToGallery: Boolean, progress: ProgressBar, preview: Button, export: Button) {
+        preview.isEnabled = false
+        export.isEnabled = false
+        progress.visibility = View.VISIBLE
+        animStatusText.text = "Enviando fotografía a Wan 2.2. La IA está generando movimiento real; puede tardar varios minutos."
+        val descriptions = listOf(
+            "The subject moves naturally and realistically, with lifelike full-body motion. The camera remains steady. Preserve the exact identity, appearance, colors and background.",
+            "The subject moves naturally from side to side with realistic body motion. The camera remains steady. Preserve identity and scene.",
+            "The subject performs subtle natural breathing and living body movement, with realistic motion. Keep the camera steady and preserve identity.",
+            "The subject moves gently and naturally through the scene with realistic motion. Keep the camera steady and preserve identity.",
+            "The subject makes a natural dynamic turn and continues moving realistically. Keep the camera steady and preserve identity."
+        )
+        val prompt = descriptions.getOrElse(0) { descriptions[0] }
+        val request = OneTimeWorkRequestBuilder<WanAnimationWorker>()
+            .setInputData(workDataOf("imageUri" to photo.toString(), "prompt" to prompt, "seed" to 12345))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(this).enqueue(request)
+        WorkManager.getInstance(this).getWorkInfoByIdLiveData(request.id).observe(this) { info ->
+            if (info == null) return@observe
+            if (info.state == WorkInfo.State.SUCCEEDED) {
+                progress.visibility = View.GONE
+                preview.isEnabled = true
+                export.isEnabled = true
+                val path = info.outputData.getString("videoPath")
+                val file = path?.let { File(it) }
+                if (file == null || !file.exists()) {
+                    animStatusText.text = "Wan 2.2 terminó, pero no se encontró el MP4."
+                    return@observe
                 }
+                generatedVideoFile = file
+                animImageView.visibility = View.GONE
+                animVideoView.visibility = View.VISIBLE
+                animVideoView.setVideoPath(file.absolutePath)
+                animVideoView.setOnPreparedListener { it.isLooping = true; animVideoView.start() }
+                if (saveToGallery) {
+                    val ok = saveWanVideoToGallery(file)
+                    animStatusText.text = if (ok) "Vídeo IA real guardado en Movies/Myapp." else "Vídeo generado, pero no se pudo guardar en Galería."
+                } else {
+                    animStatusText.text = "Vídeo generado por Wan 2.2. Reproduciendo movimiento real."
+                }
+            } else if (info.state == WorkInfo.State.FAILED || info.state == WorkInfo.State.CANCELLED) {
+                progress.visibility = View.GONE
+                preview.isEnabled = true
+                export.isEnabled = true
+                animStatusText.text = info.outputData.getString("error") ?: "No se pudo generar el vídeo. Comprueba la cuota de GPU de Hugging Face."
+            } else {
+                animStatusText.text = "Wan 2.2 está trabajando. Espera; no cierres la aplicación."
             }
         }
     }
+
+    private fun saveWanVideoToGallery(file: File): Boolean {
+        return try {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, "MYAPP_Wan2_2_${System.currentTimeMillis()}.mp4")
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Myapp")
+            }
+            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: return false
+            true
+        } catch (_: Exception) { false }
+    }
+
     private fun startLivePreview(motionType: Int) {
         previewAnimator?.cancel()
         animImageView.scaleX = 1f
