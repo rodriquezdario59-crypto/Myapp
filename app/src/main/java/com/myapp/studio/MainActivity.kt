@@ -290,9 +290,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         val motionLabel = TextView(this).apply {
-            text = "Tipo de movimiento cinematográfico:"
+            text = "Describe el movimiento que quieres (prompt libre):"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
+        }
+
+        val motionPromptInput = EditText(this).apply {
+            hint = "Ejemplo: El caballo comienza a galopar, mueve sus patas y la crin al viento. Cámara fija; conserva su aspecto y el paisaje."
+            setHintTextColor(Color.parseColor("#64748B"))
+            setTextColor(Color.WHITE)
+            minLines = 4
+            maxLines = 7
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(34, 30, 34, 30)
+            background = makeCardBg()
         }
 
         val motionSpinner = Spinner(this).apply {
@@ -360,6 +371,14 @@ class MainActivity : AppCompatActivity() {
         animSection.addView(pickPhotoBtn)
         animSection.addView(space(20))
         animSection.addView(motionLabel)
+        animSection.addView(motionPromptInput)
+        animSection.addView(space(12))
+        val motionHint = TextView(this).apply {
+            text = "Sugerencias opcionales (no sustituyen tu descripción):"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+        }
+        animSection.addView(motionHint)
         animSection.addView(motionSpinner)
         animSection.addView(space(20))
         animSection.addView(animFrameContainer)
@@ -526,7 +545,12 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            requestWanVideo(photo, motionSpinner.selectedItemPosition, false, videoProgress, previewMotionBtn, exportVideoBtn)
+            val prompt = motionPromptInput.text.toString().trim()
+            if (prompt.length < 8) {
+                Toast.makeText(this, "Describe el movimiento con al menos 8 caracteres.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            requestWanVideo(photo, prompt, false, videoProgress, previewMotionBtn, exportVideoBtn)
         }
 
         exportVideoBtn.setOnClickListener {
@@ -535,23 +559,20 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Vuelve a elegir la fotografía de la galería.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            requestWanVideo(photo, motionSpinner.selectedItemPosition, true, videoProgress, previewMotionBtn, exportVideoBtn)
+            val prompt = motionPromptInput.text.toString().trim()
+            if (prompt.length < 8) {
+                Toast.makeText(this, "Describe el movimiento con al menos 8 caracteres.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            requestWanVideo(photo, prompt, true, videoProgress, previewMotionBtn, exportVideoBtn)
         }
     }
 
-    private fun requestWanVideo(photo: Uri, motionType: Int, saveToGallery: Boolean, progress: ProgressBar, preview: Button, export: Button) {
+    private fun requestWanVideo(photo: Uri, prompt: String, saveToGallery: Boolean, progress: ProgressBar, preview: Button, export: Button) {
         preview.isEnabled = false
         export.isEnabled = false
         progress.visibility = View.VISIBLE
         animStatusText.text = "Enviando fotografía a Wan 2.2. La IA está generando movimiento real; puede tardar varios minutos."
-        val descriptions = listOf(
-            "The subject moves naturally and realistically, with lifelike full-body motion. The camera remains steady. Preserve the exact identity, appearance, colors and background.",
-            "The subject moves naturally from side to side with realistic body motion. The camera remains steady. Preserve identity and scene.",
-            "The subject performs subtle natural breathing and living body movement, with realistic motion. Keep the camera steady and preserve identity.",
-            "The subject moves gently and naturally through the scene with realistic motion. Keep the camera steady and preserve identity.",
-            "The subject makes a natural dynamic turn and continues moving realistically. Keep the camera steady and preserve identity."
-        )
-        val prompt = descriptions.getOrElse(motionType) { descriptions[0] }
         val request = OneTimeWorkRequestBuilder<WanAnimationWorker>()
             .setInputData(workDataOf("imageUri" to photo.toString(), "prompt" to prompt, "seed" to 12345))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
